@@ -1,0 +1,35 @@
+OS.m3d.pro - pacote completo multiplataforma (Linux, macOS, Windows)
+====================================================================
+Um único arquivo: identifica o que a máquina precisa, instala e configura os serviços.
+Conteúdo: instalar.sh (Linux/macOS) | instalar.bat (Windows) | m3d_setup.py | plano.json | componentes/ | artefatos/ | SHA256SUMS
+
+Requisito mínimo: Python 3.9+ (o instalador orienta se faltar). A dependência 'cryptography' é instalada em ambiente virtual se necessário (requer internet).
+
+1) Diagnóstico:        ./instalar.sh detect           (Windows: instalar.bat detect)
+2) Servidor (nesta máquina): edite plano.json (servidor.host) e rode
+                       ./instalar.sh --dry-run        mostra o plano
+                       sudo ./instalar.sh             (Windows: terminal de Administrador, instalar.bat)
+   Faz: verifica integridade → instala o servidor → configura o serviço (systemd / launchd / Agendador de Tarefas)
+        → cria catálogo, usuários, artefatos e estações → gera um pacote por estação em saida/pacotes → relatório em saida/RELATORIO.md
+   Opções: --sem-servico (inicia em segundo plano), --papel servidor|estacao|ferramentas, --yes
+3) Estação (computador que vai rodar o agente): extraia o pacote da estação e rode
+                       ./instalar.sh --papel estacao --provision <pasta provision do pacote>
+   Configura o agente como serviço e abre a tela de login em http://127.0.0.1:7777
+4) Instalação por cabo (celular, relógio, pendrive bootável): use o instalar.sh/.bat de dentro do pacote da estação.
+   O papel 'ferramentas' instala adb / libimobiledevice quando o plano precisa deles.
+
+Testado em Linux. Os caminhos de macOS (launchd) e Windows (Agendador de Tarefas) geram as configurações corretas, mas não foram executados nesses sistemas.
+Segurança: saida/credenciais-*.txt guardam senhas; cada pacote de estação contém a chave privada dela. Guarde e apague depois do uso.
+
+Apps e módulos pelo web admin (opcional, desativado por padrão):
+  Defina "instalacao_apps": true em plano.json (ou M3D_ALLOW_APP_INSTALL=1 no ambiente do servidor). No console, a janela
+  'Apps e módulos' envia pacotes .m3dapp (zip ou tar.gz com m3dapp.json), instala, inicia/para e baixa pacotes base
+  (process, docker, pm2, módulo, app cliente). Isto executa código no servidor: use só pacotes confiáveis; prefira docker.
+
+Documentação completa: pasta docs/ (abra docs/index.html no navegador: hotsite interativo; os guias também estão em Markdown; com o servidor no ar, a documentação fica em https://SERVIDOR:8443/docs/). Versão: arquivo VERSION; histórico: CHANGELOG.md.
+
+Conversor de web apps: no console, janela 'Conversor de web apps' (ou componentes/m3d_webconv.py na linha de comando) transforma um web app standalone em app das estações.
+
+Hub de soluções (0.6.0)
+  Painel dos usuários, marketplace e créditos TM3D. Configure servidor.hub no plano.json (url, domínio dos apps, pagamento).
+  Guia: docs/11-HUB-DE-SOLUCOES.md

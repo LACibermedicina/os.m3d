@@ -1,0 +1,107 @@
+{
+  "servidor": {
+    "host": "EDITE-AQUI (IP ou DNS do servidor)",
+    "prefixo": "/opt/m3d",
+    "porta_api": 8000,
+    "porta_admin": 8443,
+    "admin": "root",
+    "mtls": true,
+    "permitir_admin": "",
+    "servico": true,
+    "instalacao_apps": false,
+    "hub": {
+      "url": "https://m3d.localhost:8090",
+      "dominio_apps": "",
+      "porta": 8090,
+      "porta_interna": 8091,
+      "atras_de_proxy": false,
+      "certificado": "",
+      "chave": "",
+      "pagamento": { "nome": "", "checkout_url": "", "segredo": "" }
+    }
+  },
+  "catalogo": [
+    {
+      "id": "vendas",
+      "nome": "Vendas",
+      "icone": "💰",
+      "tipos": [
+        "desktop",
+        "phone"
+      ],
+      "descricao": "Pedidos e clientes"
+    }
+  ],
+  "usuarios": [
+    {
+      "nome": "ana",
+      "apps": [
+        "agenda",
+        "chat",
+        "vendas"
+      ]
+    },
+    {
+      "nome": "bruno",
+      "apps": [
+        "os",
+        "rede",
+        "tickets",
+        "cofre",
+        "metricas"
+      ]
+    }
+  ],
+  "estacoes": [
+    {
+      "id": "ana-desktop",
+      "tipo": "desktop",
+      "usuario": "ana",
+      "plataforma": "linux"
+    },
+    {
+      "id": "ana-phone",
+      "tipo": "phone",
+      "usuario": "ana",
+      "plataforma": "android"
+    },
+    {
+      "id": "ana-watch",
+      "tipo": "watch",
+      "usuario": "ana",
+      "plataforma": "android"
+    },
+    {
+      "id": "bruno-mac",
+      "tipo": "desktop",
+      "usuario": "bruno",
+      "plataforma": "macos"
+    }
+  ],
+  "artefatos": [
+    {
+      "plataforma": "linux",
+      "tipo": "desktop",
+      "arquivo": "artefatos/m3d-desktop.img",
+      "versao": "0.2.0"
+    },
+    {
+      "plataforma": "android",
+      "tipo": "phone",
+      "arquivo": "artefatos/m3d-shell-phone.apk",
+      "versao": "0.2.0"
+    },
+    {
+      "plataforma": "android",
+      "tipo": "watch",
+      "arquivo": "artefatos/m3d-shell-watch.apk",
+      "versao": "0.2.0"
+    },
+    {
+      "plataforma": "macos",
+      "tipo": "desktop",
+      "arquivo": "artefatos/m3d-shell.pkg",
+      "versao": "0.2.0"
+    }
+  ]
+}

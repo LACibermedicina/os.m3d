@@ -1,0 +1,7 @@
+{
+  "schema": 1, "id": "orcador-3d", "name": "Orçador 3D", "version": "1.0.0", "icon": "🖨️",
+  "description": "Calcula o preço de uma peça impressa em 3D e guarda os orçamentos.",
+  "type": "service", "runtime": "process", "autostart": true,
+  "process": { "cmd": ["python3", "server.py"], "cwd": "app", "port": 9310 },
+  "hub": { "subdomain": "orcador", "price": 50, "billing": "once", "category": "Produção", "tagline": "Preço de peças impressas em 3D. Cada orçamento salvo usa 2 TM3D.", "spend_limit": 100 }
+}

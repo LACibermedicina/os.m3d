@@ -1,0 +1,12 @@
+# AMBIENTE DE TESTE do OS.m3d.pro. Não use estas credenciais em produção.
+services:
+  m3d-server:
+    build: { context: ., dockerfile: docker/Dockerfile }
+    ports: ["8000:8000", "8443:8443", "8090:8090"]   # dispositivos, console e hub (https://m3d.localhost:8090)
+    environment:
+      M3D_HOST: localhost        # nome/IP usado no certificado do servidor
+      M3D_MTLS: "0"              # 1 = exigir certificado de cliente na API
+      # TEST_ADMIN_PASSWORD: ...  TEST_ADMIN_TOTP: ...   (sobrescrevem as credenciais de teste)
+    volumes: [m3d-data:/data]
+    restart: unless-stopped
+volumes: { m3d-data: {} }

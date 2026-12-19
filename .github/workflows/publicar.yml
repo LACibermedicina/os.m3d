@@ -1,0 +1,63 @@
+# Testa e publica o OS.m3d.pro na VPS a cada push na main (ou Actions > "Publicar na VPS" > Run workflow).
+# Mesmo modelo do APPET. Segredo OBRIGATÓRIO: VPS_SSH_KEY (a mesma chave dos outros apps).
+# Opcional: M3D_ENV_COMUM (segredo da organização). Variáveis opcionais: VPS_HOST, VPS_USER, VPS_PORT, DOMINIO, EMAIL_CERT, IP_ADMIN
+name: Publicar na VPS
+on:
+  push:
+    branches: [main]
+    paths: ['m3d-os/**', 'deploy/**', 'testes/**', 'exemplos/**', '.github/workflows/publicar.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publicar-vps
+  cancel-in-progress: false
+env:
+  HOST: ${{ vars.VPS_HOST || '159.223.22.82' }}
+  USUARIO: ${{ vars.VPS_USER || 'root' }}
+  PORTA_SSH: ${{ vars.VPS_PORT || '22' }}
+  DOMINIO: ${{ vars.DOMINIO || 'os.m3d.pro' }}
+  EMAIL_CERT: ${{ vars.EMAIL_CERT || '' }}
+  IP_ADMIN: ${{ vars.IP_ADMIN || '' }}
+  PASTA: /opt/os.m3d/repo
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install --quiet 'cryptography>=42'
+      - run: cd m3d-os && sha256sum -c --quiet SHA256SUMS
+      - run: python testes/test_hub.py
+  publicar:
+    needs: testar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Preparar SSH
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::Falta o segredo VPS_SSH_KEY (Settings > Secrets and variables > Actions). Use a mesma chave do APPET."; exit 1; fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" | tr -d '\r' > ~/.ssh/vps && chmod 600 ~/.ssh/vps
+          for i in 1 2 3 4 5 6; do ssh-keyscan -T 15 -p "$PORTA_SSH" -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null && [ -s ~/.ssh/known_hosts ] && break; sleep 20; done
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::A VPS $HOST não respondeu na porta SSH $PORTA_SSH."; exit 1; }
+          echo "SSH=ssh -i $HOME/.ssh/vps -p $PORTA_SSH -o ServerAliveInterval=30 $USUARIO@$HOST" >> "$GITHUB_ENV"
+          echo "SUDO=$([ "$USUARIO" = root ] && echo '' || echo 'sudo -n')" >> "$GITHUB_ENV"
+      - name: Copiar o repositório para a VPS
+        run: |
+          $SSH "$SUDO mkdir -p '$PASTA' && $SUDO chown \$(whoami) '$PASTA' && (command -v rsync >/dev/null || ($SUDO apt-get update -qq && $SUDO apt-get install -y -qq rsync))"
+          rsync -az --delete -e "ssh -i $HOME/.ssh/vps -p $PORTA_SSH" m3d-os deploy "$USUARIO@$HOST:$PASTA/"
+      - name: Enviar credenciais comuns (se o segredo M3D_ENV_COMUM existir)
+        env:
+          COMUM: ${{ secrets.M3D_ENV_COMUM }}
+        run: |
+          if [ -n "$COMUM" ]; then printf '%s\n' "$COMUM" | $SSH "umask 077; cat > '$PASTA/../.comum.env'"; echo "COMUM_ARG=--env-comum /opt/os.m3d/.comum.env" >> "$GITHUB_ENV"; fi
+      - name: Instalar ou atualizar
+        run: |
+          EXTRA=""; [ -n "$EMAIL_CERT" ] && EXTRA="--email '$EMAIL_CERT'"; [ -n "$IP_ADMIN" ] && EXTRA="$EXTRA --ip-admin '$IP_ADMIN'"
+          $SSH "$SUDO bash '$PASTA/deploy/vps-preparar.sh' --dominio '$DOMINIO' $EXTRA ${COMUM_ARG:-}"

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+.env
+*.env
+!exemplos/**
+saida/
+*.db
+vault.key
+pki/

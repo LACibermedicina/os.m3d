@@ -1,0 +1,34 @@
+OS.m3d.pro 0.7.0 — projeto completo
+====================================
+
+Tudo em um só arquivo. Comece por docs/index.html (hotsite interativo) ou docs/00-LEIA-ME.md.
+
+Estrutura
+  m3d-os/                 o produto pronto para instalar (instalar.sh, instalar.bat, plano.json, m3d_setup.py, componentes/, artefatos/, docs/)
+  docs/                   hotsite interativo de documentação e guias em Markdown
+  modelos-m3dapp/         pacotes base para criar apps e módulos (process, docker, pm2, módulo, cliente)
+  ferramentas/            m3d_webconv.py: conversor de web apps standalone em apps das estações
+  exemplos/               web app para o conversor e app com créditos TM3D para o hub
+  deploy/                 publicação na VPS (docs/12-VPS-E-ATUALIZACOES.md)
+  testes/                 test_hub.py: testes do hub contra um servidor temporário
+  prototipos/             simulações navegáveis em HTML (sala de controle, MVP interativo, console, estação, instalador)
+  marca/                  logo voxel m3d.pro (SVG)
+  CHANGELOG.md, VERSION, SHA256SUMS
+
+Instalar o servidor (Linux, Python 3.9+)
+  cd m3d-os
+  nano plano.json            # servidor.host, usuários e estações
+  ./instalar.sh --dry-run
+  sudo ./instalar.sh
+No Windows, use instalar.bat em um terminal de Administrador.
+
+Hub de soluções (marketplace, créditos TM3D e subdomínios): docs/11-HUB-DE-SOLUCOES.md
+
+Onde está o código
+  m3d-os/componentes/   servidor, API, console web (console.html), shell da estação (shell.html), agente, PKI, instaladores,
+                        módulo de pacotes .m3dapp, conversor de web apps, receita da imagem desktop e Docker de teste
+  m3d-os/m3d_setup.py   instalador mestre multiplataforma
+Os arquivos finais das interfaces (console.html, shell.html e docs/index.html) são autocontidos e podem ser editados diretamente.
+
+Verificar integridade: sha256sum -c SHA256SUMS
+Pendências desta versão: imagem bootável do desktop e apps nativos de Android, iOS e macOS (veja docs, página Estado e roadmap).

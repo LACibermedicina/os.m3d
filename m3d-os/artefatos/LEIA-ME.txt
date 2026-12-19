@@ -1,0 +1,1 @@
+Coloque aqui os arquivos citados em plano.json > artefatos (imagem bootável do desktop, APKs, PKG do Mac, IPA). Os que faltarem viram pendências no relatório; coloque-os e rode o instalador de novo.

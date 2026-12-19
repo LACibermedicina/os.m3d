@@ -1,0 +1,8 @@
+#!/bin/sh
+# Inicia o agente OS.m3d.pro no boot. Configure SERVER e DEVICE_ID em /etc/m3d/m3d.conf
+. /etc/m3d/m3d.conf
+case "$1" in
+ start) python3 /opt/m3d/m3d_agent.py --server "$SERVER" --device-id "$DEVICE_ID" --kind desktop \
+        --ca /etc/m3d/ca.crt --cert /etc/m3d/device.crt --key /etc/m3d/device.key --kiosk &;;
+ stop) killall python3;;
+esac

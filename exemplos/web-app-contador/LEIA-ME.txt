@@ -1,0 +1,5 @@
+Web app standalone de exemplo (contador de visitas com localStorage).
+Converter em app das estações:
+  python3 ../../ferramentas/m3d_webconv.py . --id contador --name "Contador" --icon 🔢 --kinds desktop,phone -o contador.m3dapp
+Depois envie contador.m3dapp na janela "Apps e módulos" do console (ou use a janela "Conversor de web apps" direto com estes arquivos).
+O aviso sobre a fonte externa é proposital: mostra como o conversor relata recursos que exigem internet.

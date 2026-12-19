@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OS.m3d.pro — Simulação do instalador mestre</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#14171c;--mu:#5d6673;--ac:#0a7cff;--bd:#dde1e7;--ok:#16a34a;--wa:#d97706;--er:#dc2626;--code:#10141a;--cf:#d6dde6;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1116;--card:#171b22;--tx:#e8ebf0;--mu:#97a1af;--ac:#4da3ff;--bd:#2a313b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1116;--card:#171b22;--tx:#e8ebf0;--mu:#97a1af;--ac:#4da3ff;--bd:#2a313b;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1050px;margin:auto;padding:16px}h1{font-size:21px;margin:0}h2{font-size:15px;margin:0 0 8px}.mu{color:var(--mu)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px;margin-top:12px}@media(max-width:820px){.cols{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+input,select,button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:6px 10px}button{cursor:pointer}.p,.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}label{font-size:13px}.chk{display:block;margin:2px 0}
+pre{background:var(--code);color:var(--cf);border-radius:8px;padding:12px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace;margin:0;min-height:300px;max-height:460px;white-space:pre-wrap;word-break:break-word}
+.s{color:#79c0ff;font-weight:600}.g{color:#7ee787}.y{color:#e3b341}.r{color:#ff7b72}.d{color:#8b949e}
+.w{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--bd);vertical-align:top}.ok{color:var(--ok)}.wa{color:var(--wa)}
+</style></head><body><main>
+<h1>OS.m3d.pro — simulação do instalador mestre</h1>
+<p class="mu">Mostra como o <code>instalar</code> identifica a máquina, decide o que instalar e configura os serviços. Tudo é simulado no navegador; nada é instalado.</p>
+<div class="cols"><div>
+<div class="card"><h2>1. Esta máquina</h2>
+<div class="row"><select id="os"><option>Linux</option><option>macOS</option><option>Windows</option></select>
+<select id="role"><option value="servidor">Papel: servidor</option><option value="estacao">Papel: estação</option><option value="ferramentas">Papel: ferramentas</option></select></div>
+<label class="chk"><input type="checkbox" id="adm" checked> executando como administrador</label>
+<label class="chk"><input type="checkbox" id="yes" checked> aceitar instalações (--yes)</label></div>
+<div class="card"><h2>2. Plano</h2><div class="row"><input id="host" value="m3d.minhaempresa.com" size="24" aria-label="host"></div>
+<div id="st"></div><h2 style="margin-top:10px">Artefatos disponíveis</h2><div id="ar"></div></div>
+<div class="card"><div class="row"><button class="p" id="go">▶ Executar</button><button id="dry">Simular (--dry-run)</button></div></div>
+</div><div>
+<div class="card"><h2>Diagnóstico</h2><pre id="dg" style="min-height:0"></pre></div>
+<div class="card"><div class="row"><button data-t="log" class="on">Execução</button><button data-t="svc">Serviço gerado</button><button data-t="rep">Relatório</button></div><div id="out"></div></div>
+</div></div>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const ST=[["ana-desktop","desktop","linux"],["ana-phone","phone","android"],["ana-watch","watch","android"],["bruno-mac","desktop","macos"]];
+const AR=[["linux","desktop","m3d-desktop.img"],["android","phone","m3d-shell-phone.apk"],["android","watch","m3d-shell-watch.apk"],["macos","desktop","m3d-shell.pkg"]];
+const HOW={linux:"PC Linux com o disco USB: sudo sh instalar.sh --disk /dev/sdX",macos:"no próprio Mac: sudo sh instalar.sh",android:"computador com o aparelho por cabo: sh instalar.sh --serial SERIAL",ios:"Mac/Linux com o iPhone por cabo: sh instalar.sh --udid UDID"};
+$("st").innerHTML=ST.map((s,i)=>'<label class="chk"><input type="checkbox" data-s="'+i+'" checked> '+s[0]+' <span class="mu">('+s[1]+' · '+s[2]+')</span></label>').join("");
+$("ar").innerHTML=AR.map((a,i)=>'<label class="chk"><input type="checkbox" data-a="'+i+'"'+(i<2?" checked":"")+'> '+a[2]+'</label>').join("");
+const M={Linux:{pm:"apt-get",svc:"systemd",pre:"/opt/m3d",py:"/opt/m3d/venv/bin/python"},macOS:{pm:"brew",svc:"launchd",pre:"/opt/m3d",py:"/opt/m3d/venv/bin/python"},Windows:{pm:"winget",svc:"Agendador de Tarefas",pre:"C:\\m3d",py:"C:\\m3d\\venv\\Scripts\\python.exe"}};
+const cfg=()=>{const o=$("os").value,m=M[o];return{o,m,adm:$("adm").checked,yes:$("yes").checked,role:$("role").value,host:$("host").value||"servidor",st:ST.filter((s,i)=>document.querySelector('[data-s="'+i+'"]').checked),ar:AR.filter((a,i)=>document.querySelector('[data-a="'+i+'"]').checked)}};
+const I=(c,t)=>'<span class="'+c+'">'+esc(t)+"</span>";
+function diag(c){const t=[["cryptography (Python)",0],["adb",0],["ideviceinstaller",0],["ifuse",0]];
+ return I("d","Sistema: "+c.o+" x86_64 | Python 3.12 | administrador: "+(c.adm?"sim":"não"))+"\nGerenciador de pacotes: "+c.m.pm+" | Serviços: "+c.m.svc+"\n"+t.map(x=>I("r","  ✖ ")+x[0]).join("\n")+(c.o!="Linux"?"\n"+I("d","  ℹ gravação de imagem em disco USB só é suportada em hosts Linux"):"")+"\nPapel recomendado: "+I("g",c.role=="servidor"?"servidor + ferramentas":c.role)}
+const need=c=>{const n=new Set();c.st.forEach(s=>{if(s[2]=="android")n.add("adb");if(s[2]=="ios"&&c.o!="Windows")n.add("ideviceinstaller")});return[...n]};
+function svc(c,name,user){const P=c.m.pre,r=P+(c.o=="Windows"?"\\app\\":"/app/"),py=c.m.py,cmd=[py,r+"m3d_run.py",P+(c.o=="Windows"?"\\etc\\m3d.env":"/etc/m3d.env"),r+(name=="server"?"m3d_server.py":"m3d_agent.py")];
+ if(c.o=="macOS")return"# /"+(user?"Users/…/":"")+"Library/Launch"+(user?"Agents":"Daemons")+"/pro.m3d."+name+".plist\n<plist version=\"1.0\"><dict>\n <key>Label</key><string>pro.m3d."+name+"</string>\n <key>ProgramArguments</key><array>"+cmd.map(x=>"<string>"+x+"</string>").join("")+"</array>\n <key>RunAtLoad</key><true/><key>KeepAlive</key><true/>\n</dict></plist>\n\n$ launchctl load -w …/pro.m3d."+name+".plist";
+ if(c.o=="Windows")return"schtasks /Create /TN pro-m3d-"+name+" /F "+(user?"/SC ONLOGON":"/SC ONSTART /RU SYSTEM /RL HIGHEST")+'\n   /TR "'+cmd.map(x=>'\\"'+x+'\\"').join(" ")+'"\nschtasks /Run /TN pro-m3d-'+name;
+ return"# /etc/systemd/system/m3d-"+name+".service\n[Unit]\nDescription=OS.m3d.pro "+name+"\nAfter=network-online.target\n\n[Service]\nUser="+(name=="server"?"m3d":"root")+"\nExecStart="+cmd.map(x=>'"'+x+'"').join(" ")+"\nRestart=on-failure\nNoNewPrivileges=yes\nProtectSystem=strict\nProtectHome=yes\nPrivateTmp=yes\nReadWritePaths="+P+"/data\n\n[Install]\nWantedBy=multi-user.target\n\n$ systemctl daemon-reload && systemctl enable --now m3d-"+name}
+function plan(c,dry){const L=[],S=(n,t)=>L.push("\n"+I("s","["+n+"] "+t)),ok=t=>L.push(I("g","  ✔ ")+t),i=t=>L.push("  › "+t),pend=[];
+ S(0,"verificando a integridade dos componentes");ok("SHA-256 de todos os componentes confere");L.push("\n"+diag(c));
+ if(dry){L.push("\n"+I("y","(simulação) papel: "+c.role+" — nada foi alterado."));return{L,pend,rows:[]}}
+ const rows=[];
+ if(c.role=="servidor"){
+  S(1,"instalando o servidor");i("instalando 'cryptography' em ambiente virtual");i("copiando componentes para "+c.m.pre);i("gerando CA e certificado TLS para "+c.host+" (m3d_pki.py)");i("gerando segredo, criando administrador com 2FA");ok("credenciais do admin salvas em saida/credenciais-admin.txt (acesso restrito)");
+  S(2,"configurando o serviço e iniciando");const svcOk=c.adm;L.push(svcOk?I("g","  ✔ serviço "+c.m.svc+" configurado (m3d-server)"):I("y","  ℹ serviço NÃO configurado (sem privilégio de administrador); iniciando em segundo plano"));ok("servidor no ar — console em https://"+c.host+":8443");
+  S(3,"configurando catálogo, usuários, artefatos e estações");i("app vendas 200");i("usuário ana 200");i("usuário bruno 200");
+  AR.forEach(a=>{const h=c.ar.includes(a);if(h)i("artefato "+a[2]+" 200");else pend.push("artefato ausente: artefatos/"+a[2]+" ("+a[0]+"/"+a[1]+") — coloque o arquivo e rode de novo")});c.st.forEach(s=>i("estação "+s[0]+" 200"));
+  S(4,"gerando os pacotes das estações");c.st.forEach(s=>{const h=c.ar.some(a=>a[0]==s[2]&&a[1]==s[1]);i("m3d-"+s[0]+"-"+s[2]+".zip "+(h?"(com artefato)":"(SEM artefato)"));rows.push([s,h]);if(!h)pend.push(s[0]+": pacote sem imagem/app de "+s[2]+"/"+s[1])});
+  S(5,"relatório");ok("saida/RELATORIO.md")}
+ if(c.role=="estacao"){S(1,"instalando a estação ana-desktop (desktop) em "+(c.o=="Windows"?"C:\\ProgramData\\m3d-estacao":c.adm&&c.o!="macOS"?"/opt/m3d-estacao":"~/.m3d-estacao"));i("copiando agente, shell e provisão (chave com acesso restrito)");
+  S(2,"configurando o serviço do agente");const user=c.o!="Linux";L.push(c.adm||user?I("g","  ✔ serviço "+c.m.svc+" configurado (agente da estação"+(user?", no login do usuário":"")+")"):I("y","  ℹ serviço NÃO configurado; iniciando em segundo plano"));ok("agente em http://127.0.0.1:7777 (tela de login do m3d-shell)")}
+ if(c.role=="ferramentas"||c.role=="servidor"){S(6,"ferramentas para instalar estações por cabo");const n=need(c);if(!n.length)ok("nada a instalar");
+  n.forEach(t=>{const pk={adb:{"apt-get":"adb",brew:"android-platform-tools",winget:"Google.PlatformTools"},ideviceinstaller:{"apt-get":"libimobiledevice-utils ideviceinstaller ifuse",brew:"libimobiledevice ideviceinstaller"}}[t][c.m.pm];
+   const cmd={ "apt-get":(c.adm?"":"sudo ")+"apt-get install -y ",brew:"brew install ",winget:"winget install -e --id "}[c.m.pm]+pk;i(cmd);L.push(c.yes?I("g","    ✔ instalado"):I("y","    executar? [s/N]"))})}
+ L.push("\n"+I("g","✔ Concluído.")+(pend.length?" "+pend.length+" pendência(s) — veja o relatório.":""));return{L,pend,rows}}
+let cur={L:[],pend:[],rows:[]},tab="log",tm;
+function show(){const c=cfg();$("dg").innerHTML=diag(c);const o=$("out");
+ if(tab=="log"){o.innerHTML='<pre id="lg"></pre>';$("lg").innerHTML=cur.L.join("\n")||I("d","Clique em Executar.")}
+ if(tab=="svc"){o.innerHTML="<pre>"+esc(c.role=="estacao"?svc(c,"estacao",c.o!="Linux"):svc(c,"server",false))+"</pre>"}
+ if(tab=="rep"){const r=cur.rows;o.innerHTML=r.length?'<div class="w"><table><tr><th>Estação</th><th>Tipo</th><th>Plataforma</th><th>Artefato</th><th>Como instalar</th></tr>'+r.map(([s,h])=>"<tr><td>"+esc(s[0])+"</td><td>"+s[1]+"</td><td>"+s[2]+'</td><td class="'+(h?"ok":"wa")+'">'+(h?"sim":"faltando")+"</td><td>"+HOW[s[2]]+"</td></tr>").join("")+"</table></div><p class='mu'>Servidor: https://"+esc(c.host)+":8443 · CA em "+esc(c.m.pre)+"/data/pki/ca.crt</p>"+(cur.pend.length?"<h2>Pendências</h2><ul>"+cur.pend.map(p=>"<li>"+esc(p)+"</li>").join("")+"</ul>":""):'<p class="mu">O relatório é gerado pelo papel servidor.</p>'}
+ document.querySelectorAll("[data-t]").forEach(b=>b.className=b.dataset.t==tab?"on":"")}
+function run(dry){clearInterval(tm);const c=cfg(),r=plan(c,dry);cur={L:[],pend:r.pend,rows:r.rows};tab="log";let k=0;show();tm=setInterval(()=>{if(k>=r.L.length){clearInterval(tm);return}cur.L.push(r.L[k++]);if(tab=="log"){$("lg").innerHTML=cur.L.join("\n");$("lg").scrollTop=1e9}},120)}
+$("go").onclick=()=>run(false);$("dry").onclick=()=>run(true);
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;show()});
+document.querySelectorAll("select,input").forEach(e=>e.onchange=()=>{if(tab!="log"||!cur.L.length)show()});show();
+</script></main></body></html>

@@ -1,0 +1,3 @@
+App de exemplo do hub: mostra identidade, cobrança em TM3D (com chave de idempotência) e cofre de dados.
+Empacotar:  zip -r ../orcador-3d.m3dapp m3dapp.json app
+Enviar:     console > Apps e módulos > Enviar e validar > Instalar e iniciar; depois Marketplace > Configurar > Publicado.

@@ -1,0 +1,7 @@
+Simulações navegáveis (abra no navegador; funcionam offline; dados fictícios):
+  os-m3d-sala-de-controle.html       5 telas (relógio, celular, desktop, servidor e painel remoto) + desempenho em tempo real
+  os-m3d-mvp-interativo.html         mapa técnico, boot SRP real e modelo servidor + estação
+  os-m3d-previa-console-v3.html      web admin em janelas (login: teste / Teste-2fa-2026! + código gerado na própria página)
+  os-m3d-previa-shell-v3.html        modo gráfico da estação (usuários ana, bruno, carla; senha demo1234)
+  os-m3d-simulacao-instalador.html   fluxo do instalador mestre por sistema operacional
+Observação: as prévias do console e da estação são de versões anteriores (sem Conversor e web apps); o console real, no pacote de instalação, é a versão atual.

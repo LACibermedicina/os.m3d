@@ -40,6 +40,17 @@ O hub usa as mesmas variáveis do APPet, vindas de `/etc/m3d/comum.env`: `STRIPE
 
 Sem webhook, o crédito entra quando a pessoa volta ao painel ou na conferência a cada 10 minutos; reembolsos, porém, dependem dele.
 
+## Senha temporária do console
+
+Na VPS, como root, crie uma senha temporária para o `admin`:
+
+```
+( set -a; . /opt/os.m3d/etc/m3d.env; set +a; cd /opt/os.m3d/data; read -rsp "Senha temporária: " M3D_ADMIN_PASSWORD </dev/tty; echo; export M3D_ADMIN_PASSWORD
+  setpriv --reuid m3d-os --regid m3d-os --clear-groups /opt/os.m3d/venv/bin/python /opt/os.m3d/app/m3d_server.py --temp-admin admin )
+```
+
+Ela vale por 48 horas e só pelo túnel SSH (`ssh -L PORTA:127.0.0.1:PORTA root@VPS` e `https://localhost:PORTA`, com a porta do console). No primeiro acesso, o console pede a senha definitiva, com 12 caracteres ou mais, e ativa o 2FA. Depois disso, a temporária deixa de valer.
+
 ## Operar
 
 | Tarefa | Comando na VPS |

@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.7.1
+- Senha temporária do console (`--temp-admin`): vale por 48 h, só pelo túnel SSH, e o primeiro acesso obriga a criar a senha definitiva e ativar o 2FA.
+
 ## 0.7.0
 - Compra de créditos com Stripe Checkout ou Mercado Pago, usando as mesmas chaves do APPet; confirmação por webhook, pelo retorno e por conferência periódica; reembolso retira os créditos.
 - Publicação na VPS pelo GitHub: portas livres acima de 1000, nginx, HTTPS por app, backup e volta automática à versão anterior.

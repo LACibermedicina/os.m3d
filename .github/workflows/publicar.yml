@@ -31,6 +31,7 @@ jobs:
       - run: pip install --quiet 'cryptography>=42'
       - run: cd m3d-os && sha256sum -c --quiet SHA256SUMS
       - run: python testes/test_hub.py
+      - run: python testes/test_admin_temp.py
   publicar:
     needs: testar
     runs-on: ubuntu-latest

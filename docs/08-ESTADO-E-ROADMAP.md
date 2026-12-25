@@ -1,6 +1,6 @@
 # Estado e roadmap
 
-## Estado atual (0.7.0)
+## Estado atual (0.8.2)
 
 | Área | Estado |
 |---|---|
@@ -14,6 +14,9 @@
 | Hub: marketplace, carteira TM3D, subdomínios e cofre | Pronto; testado por script e em navegador (Chromium), em um só computador |
 | Compra de créditos (Stripe e Mercado Pago) | Pronta; testada com servidores simulados, falta uma compra de teste na conta real |
 | Publicação na VPS | Pronta; testada com nginx real em ambiente simulado, sem systemd nem Let's Encrypt reais |
+| Entrada no painel com Google, Microsoft, Apple e link por e-mail | Pronta; testada com provedor e SMTP simulados, falta configurar e testar as contas reais |
+| Primeiro acesso ao console (senha temporária, sem senha pelo túnel, link de uso único) | Pronto e testado; em uso na VPS |
+| Console em https://os.m3d.pro/console | Pronto; testado com nginx real e em uso na VPS |
 | Documentação em hotsite servida pelo console | Pronto; rota testada |
 | Serviços em macOS e Windows | Arquivos gerados; não executados nesses sistemas |
 | Interface em navegador real (arrastar janelas, toque) | Pendente de validação manual |

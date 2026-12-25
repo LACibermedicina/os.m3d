@@ -1,4 +1,4 @@
-# OS.m3d.pro 0.7.0
+# OS.m3d.pro 0.8.2
 
 Sistema operativo dedicado e portátil de **boot remoto**: a estação (desktop, celular ou relógio) guarda só um núcleo mínimo; ao ligar, o usuário se autentica e o servidor entrega o perfil dele (apps, tema, políticas e dados). Tudo é administrado por um painel web em janelas.
 

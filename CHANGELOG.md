@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 0.8.2
+- Link secreto de primeiro acesso ao console (`--link-admin NOME SHA256`): uso único, 24 h, funciona pela internet; o servidor guarda só o SHA-256.
+- Console também em `https://DOMINIO/console`, sem depender do DNS de `admin.`.
+
 ## 0.8.1
 - `--temp-admin NOME --sem-senha`: primeiro acesso ao console sem senha, só pelo túnel SSH, com troca e 2FA obrigatórios.
 

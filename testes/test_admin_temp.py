@@ -32,6 +32,13 @@ try:
     s, j = post("/admin/login", {"user": "root@m3d.pro", "password": ""}); ok(s == 200 and j["first"], "root@m3d.pro entra sem senha pelo túnel, só no passo de troca")
     ok(post("/admin/first-access", {"setup": j["setup"], "password": "", "otp": A.totp(j["totp"])})[0] == 400, "senha definitiva vazia recusada")
     s, k = post("/admin/first-access", {"setup": j["setup"], "password": "frase longa do root 9", "otp": A.totp(j["totp"])}); ok(s == 200 and post("/admin/login", {"user": "root@m3d.pro", "password": ""})[0] == 401, "depois da troca, entrar sem senha deixa de funcionar")
+    import hashlib as _h, secrets as _s
+    tok = _s.token_urlsafe(32); run("--link-admin", "root@m3d.pro", _h.sha256(tok.encode()).hexdigest())
+    ok(post("/admin/first-link", {"t": "x" * 43}, True)[0] == 401, "link falso recusado")
+    s, j = post("/admin/first-link", {"t": tok}, True); ok(s == 200 and j["first"] and j["user"] == "root@m3d.pro", "link de primeiro acesso funciona pela internet, sem senha")
+    s, k = post("/admin/first-access", {"setup": j["setup"], "password": "senha nova do link 10", "otp": A.totp(j["totp"])}, True); ok(s == 200 and k["session"], "pelo link, cria a senha e entra")
+    ok(post("/admin/first-link", {"t": tok}, True)[0] == 401 and post("/admin/first-access", {"setup": j["setup"], "password": "outra senha nova 11", "otp": A.totp(j["totp"])}, True)[0] == 401, "o link só funciona uma vez")
+    tok2 = _s.token_urlsafe(32); run("--link-admin", "root@m3d.pro", _h.sha256(tok2.encode()).hexdigest(), M3D_TEMP_HORAS="-1"); ok(post("/admin/first-link", {"t": tok2}, True)[0] == 401, "link vencido recusado")
     print(f"\n{n} verificações passaram")
 finally:
     if srv: srv.terminate(); srv.wait()

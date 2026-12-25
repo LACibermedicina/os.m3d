@@ -68,6 +68,18 @@ Na VPS, como root, crie uma senha temporária para o `admin`:
 
 Para um primeiro acesso sem senha, troque `read …` por nada e use `--temp-admin NOME --sem-senha`. Nos dois casos, a entrada vale por 48 horas e só pelo túnel SSH (`ssh -L PORTA:127.0.0.1:PORTA root@VPS` e `https://localhost:PORTA`, com a porta do console). No primeiro acesso, o console pede a senha definitiva, com 12 caracteres ou mais, e ativa o 2FA. Depois disso, a temporária deixa de valer.
 
+## Link de primeiro acesso
+
+Para entrar pelo celular sem túnel, gere um link de uso único. No seu computador: `python3 -c "import secrets;print(secrets.token_urlsafe(32))"` (guarde o resultado). Na VPS, informe só o SHA-256 dele:
+
+```
+H=$(printf %s 'TOKEN' | sha256sum | cut -d' ' -f1)
+( set -a; . /opt/os.m3d/etc/m3d.env; set +a; cd /opt/os.m3d/data
+  setpriv --reuid m3d-os --regid m3d-os --clear-groups /opt/os.m3d/venv/bin/python /opt/os.m3d/app/m3d_server.py --link-admin root@m3d.pro $H )
+```
+
+Abra `https://os.m3d.pro/console/#primeiro=TOKEN`. O link vale 24 horas e deixa de funcionar quando a senha definitiva é criada. O console também abre em `https://os.m3d.pro/console`.
+
 ## Operar
 
 | Tarefa | Comando na VPS |

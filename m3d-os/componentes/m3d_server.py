@@ -3,7 +3,7 @@
 API dos dispositivos: M3D_API_PORT (8000) | Console/admin: M3D_ADMIN_PORT (8443)
 TLS: M3D_CERT, M3D_KEY | mTLS por dispositivo na API: M3D_CA (CA que assina os certificados)
 Primeiro uso: python3 m3d_server.py --init-admin NOME   (e opcionalmente --demo)"""
-import base64, collections, hashlib, hmac, ipaddress, json, os, secrets, sqlite3, ssl, sys, threading, time
+import base64, collections, hashlib, hmac, ipaddress, json, os, re, secrets, sqlite3, ssl, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 import m3d_auth as A
@@ -69,7 +69,8 @@ def init():
     CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, kind TEXT, user TEXT, version TEXT, last_boot REAL, revoked INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS events(ts REAL, kind TEXT, user TEXT, device TEXT, detail TEXT);
     CREATE TABLE IF NOT EXISTS apps(id TEXT PRIMARY KEY, name TEXT, icon TEXT, kinds TEXT, description TEXT DEFAULT '');
-    CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);""")
+    CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+    CREATE TABLE IF NOT EXISTS admin_links(hash TEXT PRIMARY KEY, name TEXT, exp REAL, used REAL DEFAULT 0);""")
     if not c.execute("SELECT 1 FROM apps").fetchone():
         for k, v in CATALOG.items(): c.execute("INSERT INTO apps VALUES(?,?,?,?,?)", (k, k.capitalize(), ICONS.get(k, "▫️"), json.dumps(list(v)), ""))
     if "temp_exp" not in {x[1] for x in c.execute("PRAGMA table_info(admins)")}: c.execute("ALTER TABLE admins ADD COLUMN temp_exp REAL DEFAULT 0")
@@ -225,14 +226,24 @@ class H(BaseHTTPRequestHandler):
                 ok = bool(r) and hmac.compare_digest(scr(str(b.get("password", "")), r["salt"]), r["hash"]) and A.check_totp(r["totp"], b.get("otp", ""))
                 if not ok: log(c, "admin_fail", name, "", "senha ou código 2FA inválido"); return self.send(401, {"error": "credenciais ou código 2FA inválidos"})
                 log(c, "admin_login", name, "", "ok"); return self.send(200, {"session": sign({"a": name, "exp": time.time() + cfg(c, "session_s")})})
+            if m == "POST" and p == "/admin/first-link":      # link secreto de primeiro acesso: o servidor guarda só o SHA-256
+                if nfails(c, "admin_fail", "link") >= 20: return self.send(429, {"error": "bloqueado temporariamente"})
+                hh = hashlib.sha256(str(self.body().get("t", "")).encode()).hexdigest(); lk = c.execute("SELECT * FROM admin_links WHERE hash=?", (hh,)).fetchone()
+                if not lk or lk["used"] or lk["exp"] < time.time(): log(c, "admin_fail", "link", "", "link de primeiro acesso inválido"); return self.send(401, {"error": "este link já foi usado ou venceu; peça outro"})
+                sec = A.new_secret(); log(c, "admin_first_step", lk["name"], "", "link de primeiro acesso aberto")
+                return self.send(200, {"first": True, "setup": sign({"f": lk["name"], "sec": sec, "lk": hh, "exp": time.time() + 900}), "totp": sec, "otpauth": f"otpauth://totp/OS.m3d.pro:{lk['name']}?secret={sec}&issuer=OS.m3d.pro", "user": lk["name"]})
             if m == "POST" and p == "/admin/first-access":
                 b = self.body(); t = check(str(b.get("setup", ""))); pw = str(b.get("password", ""))
                 r = c.execute("SELECT * FROM admins WHERE name=?", (t.get("f", ""),)).fetchone() if t and "f" in t else None
-                if not r or not r["temp_exp"] or r["temp_exp"] < time.time(): return self.send(401, {"error": "primeiro acesso expirado; entre de novo"})
-                if self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP"): return self.send(403, {"error": "use o túnel SSH"})
+                lk = c.execute("SELECT * FROM admin_links WHERE hash=? AND name=? AND used=0 AND exp>?", (t["lk"], t["f"], time.time())).fetchone() if t and t.get("lk") else None
+                if t and t.get("lk"):
+                    if not r or not lk: return self.send(401, {"error": "este link já foi usado ou venceu; peça outro"})
+                else:
+                    if not r or not r["temp_exp"] or r["temp_exp"] < time.time(): return self.send(401, {"error": "primeiro acesso expirado; entre de novo"})
+                    if self.headers.get("X-Forwarded-For") or self.headers.get("X-Real-IP"): return self.send(403, {"error": "use o túnel SSH"})
                 if len(pw) < 12 or hmac.compare_digest(scr(pw, r["salt"]), r["hash"]): return self.send(400, {"error": "a nova senha precisa ter 12 caracteres ou mais e ser diferente da temporária"})
                 if not A.check_totp(t["sec"], b.get("otp", "")): return self.send(400, {"error": "código 2FA incorreto; confira o aplicativo"})
-                salt = os.urandom(16); c.execute("UPDATE admins SET salt=?, hash=?, totp=?, temp_exp=0 WHERE name=?", (salt, scr(pw, salt), t["sec"], r["name"])); c.commit()
+                salt = os.urandom(16); c.execute("UPDATE admins SET salt=?, hash=?, totp=?, temp_exp=0 WHERE name=?", (salt, scr(pw, salt), t["sec"], r["name"])); c.execute("UPDATE admin_links SET used=? WHERE name=?", (time.time(), r["name"])); c.commit()
                 log(c, "admin_password_set", r["name"], "", "senha definitiva e 2FA configurados"); return self.send(200, {"session": sign({"a": r["name"], "exp": time.time() + cfg(c, "session_s")})})
             t = check(self.headers.get("Authorization", "")[7:])
             if not t or "a" not in t: return self.send(401, {"error": "não autorizado"})
@@ -286,6 +297,13 @@ if __name__ == "__main__":
         h = float(os.environ.get("M3D_TEMP_HORAS", "48")); salt = os.urandom(16); old = c.execute("SELECT totp FROM admins WHERE name=?", (name,)).fetchone()
         c.execute("INSERT OR REPLACE INTO admins(name,salt,hash,totp,temp_exp) VALUES(?,?,?,?,?)", (name, salt, scr(pw, salt), old[0] if old else A.new_secret(), time.time() + h * 3600)); c.commit()
         log(c, "admin_temp_password", name, "", f"{'sem senha, ' if not pw else ''}válida por {h:g} h"); print(f"{'entrada sem senha' if not pw else 'senha temporária'} de {name} válida por {h:g} h; no 1º acesso, troca e 2FA obrigatórios (só pelo túnel SSH)"); sys.exit()
+    if "--link-admin" in sys.argv:      # --link-admin NOME SHA256_DO_TOKEN: link de uso único (M3D_TEMP_HORAS, padrão 24 h)
+        i = sys.argv.index("--link-admin"); name, hh = sys.argv[i + 1], sys.argv[i + 2].lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", hh): sys.exit("informe o SHA-256 do token (64 caracteres hexadecimais)")
+        h = float(os.environ.get("M3D_TEMP_HORAS", "24")); salt = os.urandom(16)
+        if not c.execute("SELECT 1 FROM admins WHERE name=?", (name,)).fetchone(): c.execute("INSERT INTO admins(name,salt,hash,totp,temp_exp) VALUES(?,?,?,?,0)", (name, salt, scr(secrets.token_urlsafe(32), salt), A.new_secret()))
+        c.execute("INSERT OR REPLACE INTO admin_links VALUES(?,?,?,0)", (hh, name, time.time() + h * 3600)); c.commit(); log(c, "admin_link", name, "", f"válido por {h:g} h")
+        print(f"link de primeiro acesso de {name} válido por {h:g} h"); sys.exit()
     if "--demo" in sys.argv:
         for n, ap in (("ana", ["agenda", "chat", "mapa", "estoque"]), ("bruno", ["os", "rede", "tickets", "cofre", "metricas", "chat"]), ("carla", ["agenda", "chat"])):
             set_user(c, n, "demo1234", ap)

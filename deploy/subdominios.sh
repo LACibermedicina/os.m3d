@@ -29,6 +29,14 @@ gerar(){ local http2="$1" h d up
     [ -f /etc/letsencrypt/options-ssl-nginx.conf ] && echo "    include /etc/letsencrypt/options-ssl-nginx.conf;"
     echo "    access_log /var/log/nginx/os.m3d.access.log;"
     if [ "$h" = "admin.$DOMINIO" ]; then echo "    client_max_body_size 1100m;"; for i in $IP_ADMIN; do echo "    allow $i;"; done; [ -n "$IP_ADMIN" ] && echo "    deny all;"; else echo "    client_max_body_size 210m;"; fi
+    if [ "$h" = "$DOMINIO" ]; then
+      echo "    location = /console { return 301 /console/; }"
+      echo "    location /console/ { proxy_pass https://127.0.0.1:$P_ADM/; proxy_ssl_protocols TLSv1.3; proxy_http_version 1.1; proxy_set_header Host \$host;"
+      echo "        proxy_set_header X-Real-IP \$remote_addr; proxy_set_header X-Forwarded-For \$remote_addr; proxy_set_header X-Forwarded-Proto \$scheme;"
+      echo "        client_max_body_size 1100m; proxy_request_buffering off; proxy_buffering off; proxy_read_timeout 300s;"
+      for i in $IP_ADMIN; do echo "        allow $i;"; done; [ -n "$IP_ADMIN" ] && echo "        deny all;"
+      echo "    }"
+    fi
     cat <<BLOCO
     location / {
         proxy_pass $up;

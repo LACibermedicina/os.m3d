@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.8.1
+- `--temp-admin NOME --sem-senha`: primeiro acesso ao console sem senha, só pelo túnel SSH, com troca e 2FA obrigatórios.
+
 ## 0.8.0
 - Entrada no painel com Google, Microsoft e Apple, e por link enviado ao e-mail; os botões aparecem conforme o que estiver configurado.
 - Cadastro aberto ou só por convite (`M3D_HUB_CADASTRO`); o administrador cadastra o e-mail de cada usuário no console.

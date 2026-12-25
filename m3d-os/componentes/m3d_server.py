@@ -282,10 +282,10 @@ if __name__ == "__main__":
         c.execute("INSERT OR REPLACE INTO admins(name,salt,hash,totp,temp_exp) VALUES(?,?,?,?,0)", (name, salt, scr(pw, salt), sec)); c.commit()
         print(f"admin: {name}\nsenha: {pw}\n2FA (TOTP base32): {sec}\notpauth://totp/OS.m3d.pro:{name}?secret={sec}&issuer=OS.m3d.pro"); sys.exit()
     if "--temp-admin" in sys.argv:      # senha temporária (M3D_ADMIN_PASSWORD), válida por M3D_TEMP_HORAS (48); troca e 2FA obrigatórios no 1º acesso
-        name = sys.argv[sys.argv.index("--temp-admin") + 1]; pw = os.environ.get("M3D_ADMIN_PASSWORD") or sys.exit("defina M3D_ADMIN_PASSWORD")
+        name = sys.argv[sys.argv.index("--temp-admin") + 1]; pw = "" if "--sem-senha" in sys.argv else os.environ.get("M3D_ADMIN_PASSWORD") or sys.exit("defina M3D_ADMIN_PASSWORD ou use --sem-senha")
         h = float(os.environ.get("M3D_TEMP_HORAS", "48")); salt = os.urandom(16); old = c.execute("SELECT totp FROM admins WHERE name=?", (name,)).fetchone()
         c.execute("INSERT OR REPLACE INTO admins(name,salt,hash,totp,temp_exp) VALUES(?,?,?,?,?)", (name, salt, scr(pw, salt), old[0] if old else A.new_secret(), time.time() + h * 3600)); c.commit()
-        log(c, "admin_temp_password", name, "", f"válida por {h:g} h"); print(f"senha temporária de {name} válida por {h:g} h; no 1º acesso, troca e 2FA obrigatórios (só pelo túnel SSH)"); sys.exit()
+        log(c, "admin_temp_password", name, "", f"{'sem senha, ' if not pw else ''}válida por {h:g} h"); print(f"{'entrada sem senha' if not pw else 'senha temporária'} de {name} válida por {h:g} h; no 1º acesso, troca e 2FA obrigatórios (só pelo túnel SSH)"); sys.exit()
     if "--demo" in sys.argv:
         for n, ap in (("ana", ["agenda", "chat", "mapa", "estoque"]), ("bruno", ["os", "rede", "tickets", "cofre", "metricas", "chat"]), ("carla", ["agenda", "chat"])):
             set_user(c, n, "demo1234", ap)

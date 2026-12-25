@@ -28,6 +28,10 @@ try:
     ok(post("/admin/login", {"user": "admin", "password": "arcano"})[0] == 401 and post("/admin/first-access", {"setup": j["setup"], "password": "outra frase longa 8", "otp": A.totp(j["totp"])})[0] == 401, "senha temporária e link de troca deixam de valer")
     time.sleep(1); ok(post("/admin/login", {"user": "admin", "password": "frase longa e nova 7", "otp": A.totp(j["totp"])}, True)[0] == 200, "login normal com a senha nova e 2FA, inclusive pela internet")
     run("--temp-admin", "admin", M3D_ADMIN_PASSWORD="arcano", M3D_TEMP_HORAS="-1"); ok(post("/admin/login", {"user": "admin", "password": "arcano"})[0] == 401, "senha temporária vencida não entra")
+    run("--temp-admin", "root@m3d.pro", "--sem-senha"); ok(post("/admin/login", {"user": "root@m3d.pro", "password": ""}, True)[0] == 403, "sem senha, pela internet, é recusado")
+    s, j = post("/admin/login", {"user": "root@m3d.pro", "password": ""}); ok(s == 200 and j["first"], "root@m3d.pro entra sem senha pelo túnel, só no passo de troca")
+    ok(post("/admin/first-access", {"setup": j["setup"], "password": "", "otp": A.totp(j["totp"])})[0] == 400, "senha definitiva vazia recusada")
+    s, k = post("/admin/first-access", {"setup": j["setup"], "password": "frase longa do root 9", "otp": A.totp(j["totp"])}); ok(s == 200 and post("/admin/login", {"user": "root@m3d.pro", "password": ""})[0] == 401, "depois da troca, entrar sem senha deixa de funcionar")
     print(f"\n{n} verificações passaram")
 finally:
     if srv: srv.terminate(); srv.wait()

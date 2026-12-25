@@ -40,6 +40,23 @@ O hub usa as mesmas variáveis do APPet, vindas de `/etc/m3d/comum.env`: `STRIPE
 
 Sem webhook, o crédito entra quando a pessoa volta ao painel ou na conferência a cada 10 minutos; reembolsos, porém, dependem dele.
 
+## Entrar com Google, Microsoft, Apple ou e-mail
+
+Cada botão do painel aparece quando o provedor está configurado em `/opt/os.m3d/etc/m3d.env` (reinicie com `systemctl restart m3d-os`). Em todos, o endereço de retorno é `https://os.m3d.pro/auth/PROVEDOR/callback`, com `google`, `microsoft` ou `apple`.
+
+| Provedor | Onde criar | Variáveis |
+|---|---|---|
+| Google | Google Cloud Console, Credenciais, ID do cliente OAuth (aplicativo da Web) | `M3D_GOOGLE_CLIENT_ID`, `M3D_GOOGLE_CLIENT_SECRET` |
+| Microsoft | Portal do Azure, Registros de aplicativo (contas pessoais e corporativas) | `M3D_MS_CLIENT_ID`, `M3D_MS_CLIENT_SECRET` |
+| Apple | Apple Developer (conta paga): Services ID com Sign in with Apple e uma chave .p8 | `M3D_APPLE_CLIENT_ID` (Services ID), `M3D_APPLE_TEAM_ID`, `M3D_APPLE_KEY_ID`, `M3D_APPLE_KEY` (caminho do .p8, legível pelo usuário `m3d-os`) |
+| E-mail | Qualquer serviço SMTP (Hostinger, SendGrid, Amazon SES) | `M3D_SMTP_HOST`, `M3D_SMTP_PORT`, `M3D_SMTP_USER`, `M3D_SMTP_PASS`, `M3D_SMTP_FROM` |
+
+Sem SMTP, o botão de e-mail leva ao login por senha.
+
+**Quem pode entrar:** com `M3D_HUB_CADASTRO=aberto` (padrão), qualquer pessoa cria uma conta e vê só os apps públicos. Com `convite`, só entra quem tiver o e-mail cadastrado no console, em Usuários, botão E-mail.
+
+Google, Apple e o link por e-mail ligam a pessoa à conta que tem o mesmo e-mail. A Microsoft não confirma o e-mail, então ela sempre cria uma conta nova; para usá-la numa conta existente, a pessoa entra e usa "Conectar Microsoft", em Meus dados.
+
 ## Senha temporária do console
 
 Na VPS, como root, crie uma senha temporária para o `admin`:

@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.8.0
+- Entrada no painel com Google, Microsoft e Apple, e por link enviado ao e-mail; os botões aparecem conforme o que estiver configurado.
+- Cadastro aberto ou só por convite (`M3D_HUB_CADASTRO`); o administrador cadastra o e-mail de cada usuário no console.
+- No painel: conectar outras contas e definir uma senha, que também vale nas estações. O login por senha aceita o e-mail.
+
 ## 0.7.1
 - Senha temporária do console (`--temp-admin`): vale por 48 h, só pelo túnel SSH, e o primeiro acesso obriga a criar a senha definitiva e ativar o 2FA.
 

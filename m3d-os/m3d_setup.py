@@ -13,7 +13,7 @@ PLATS = {"android": ("phone", "watch"), "ios": ("phone", "watch"), "macos": ("de
 DEF_PLAT = {"desktop": "linux", "phone": "android", "watch": "android"}
 HOW = {"linux": "num computador Linux com o disco USB conectado: sudo sh instalar.sh --disk /dev/sdX   (APAGA o disco)", "macos": "no próprio Mac: sudo sh instalar.sh",
        "android": "num computador com o aparelho por cabo USB (adb): sh instalar.sh --serial SERIAL   (Windows: instalar.bat)", "ios": "num Mac/Linux com o iPhone por cabo: sh instalar.sh --udid UDID"}
-SERVER_FILES = ["m3d_server.py", "m3d_auth.py", "m3d_admin_ext.py", "m3d_packages.py", "m3d_hub.py", "hub.html", "m3d_webconv.py", "m3d_pki.py", "m3d_run.py", "console.html", "m3d_installer.py", "m3d_agent.py", "m3d_boot_client.py", "shell.html"]
+SERVER_FILES = ["m3d_server.py", "m3d_auth.py", "m3d_admin_ext.py", "m3d_packages.py", "m3d_hub.py", "m3d_auth_social.py", "hub.html", "m3d_webconv.py", "m3d_pki.py", "m3d_run.py", "console.html", "m3d_installer.py", "m3d_agent.py", "m3d_boot_client.py", "shell.html"]
 STATION_FILES = ["m3d_agent.py", "m3d_boot_client.py", "m3d_auth.py", "m3d_run.py", "shell.html"]
 TOOLS = {"adb": {"apt-get": ["adb"], "dnf": ["android-tools"], "brew": ["android-platform-tools"], "winget": ["Google.PlatformTools"]},
          "ideviceinstaller": {"apt-get": ["libimobiledevice-utils", "ideviceinstaller", "ifuse"], "dnf": ["libimobiledevice-utils", "ideviceinstaller", "ifuse"], "brew": ["libimobiledevice", "ideviceinstaller"]}}

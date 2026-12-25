@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 import m3d_auth as A
 import m3d_packages as PK
+import m3d_auth_social as SOC
 
 HERE = os.path.dirname(os.path.abspath(__file__)); E = os.environ.get
 PORT, API_PORT, BIND = int(E("M3D_HUB_PORT", 8090)), int(E("M3D_HUB_API_PORT", 8091)), E("M3D_HUB_BIND", "0.0.0.0")
@@ -94,6 +95,7 @@ def init(c):
     CREATE TRIGGER IF NOT EXISTS hub_ledger_nu BEFORE UPDATE ON hub_ledger BEGIN SELECT RAISE(ABORT,'livro imutável'); END;
     CREATE TRIGGER IF NOT EXISTS hub_ledger_nd BEFORE DELETE ON hub_ledger BEGIN SELECT RAISE(ABORT,'livro imutável'); END;""")
     if "session" not in {r[1] for r in c.execute("PRAGMA table_info(hub_orders)")}: c.execute("ALTER TABLE hub_orders ADD COLUMN session TEXT"); c.execute("ALTER TABLE hub_orders ADD COLUMN url TEXT")
+    SOC.init(c)
     if novo: c.executemany("INSERT INTO hub_packs VALUES(?,?,?,?,0)", PACKS)
     c.commit()
 @contextlib.contextmanager
@@ -236,7 +238,7 @@ def station_ok(c, user, app): return c.execute("SELECT 1 FROM hub_apps WHERE id=
 def user_deleted(c, user):
     """A conta contábil fica no livro, mas sem dono: um futuro usuário homônimo não herda nada."""
     w = c.execute("SELECT acct FROM hub_wallets WHERE user=?", (user,)).fetchone(); left = balance(c, w[0]) if w else 0
-    for t in ("wallets", "installs", "allow", "sessions", "data"): c.execute(f"DELETE FROM hub_{t} WHERE user=?", (user,))
+    for t in ("wallets", "installs", "allow", "sessions", "data", "identities", "emails"): c.execute(f"DELETE FROM hub_{t} WHERE user=?", (user,))
     c.commit(); return left
 
 # ---------- compra de créditos ----------
@@ -359,6 +361,9 @@ def session(c, h):
 def valid_sid(c, sid):
     r = c.execute("SELECT * FROM hub_sessions WHERE sid=? AND exp>?", (sid, time.time())).fetchone()
     return r if r and hmac.compare_digest(r["vtag"], vtag(c, r["user"]) or "") else None
+def new_session(c, user):
+    raw = secrets.token_urlsafe(32); c.execute("DELETE FROM hub_sessions WHERE exp<?", (time.time(),))
+    c.execute("INSERT INTO hub_sessions VALUES(?,?,?,?)", (hashlib.sha256(raw.encode()).hexdigest(), user, vtag(c, user), time.time() + SESSION)); c.commit(); return raw
 def sso_url(c, s, app, path="/"):
     l = listing(c, app); need(l and access(c, s["user"], app), "app não instalado ou suspenso", 403); need(target(c, l), "app ainda não executável no servidor", 409)
     return origin(l["subdomain"]) + "/__m3d/sso?" + urlencode({"t": token("sso", {"sid": s["sid"], "u": s["user"], "app": app, "j": secrets.token_hex(8), "exp": time.time() + 30}), "p": path})
@@ -440,15 +445,30 @@ def make_handler(S, internal):
                 s = session(c, self); path = safe_path(self.q.get("p", "/"))
                 if s and access(c, s["user"], P[1]): return self.redirect(sso_url(c, s, P[1], path))
                 return self.redirect(URL + "/?" + urlencode({"open": P[1]}))
+            if P[0] == "auth" and len(P) == 3 and P[2] in ("start", "callback") and m in ("GET", "POST"): return self.social(c, m, P[1], P[2])
+            if m == "GET" and p == "/api/auth/config": return self.out(200, SOC.config())
             if m == "POST" and P[:3] == ["api", "pay", "webhook"]:
                 fn = {"": webhook, "stripe": stripe_webhook, "mercadopago": mp_webhook}.get("/".join(P[3:])); need(fn, "não encontrado", 404)
                 need(not limited("wh:" + self.ip(), 600), "muitas requisições", 429); return self.out(200, fn(S, c, self))
             need(P[0] == "api", "não encontrado", 404)
             if m != "GET": self.same_origin(f"{_u.scheme}://{HOST}{PSUF}"); need("application/json" in self.headers.get("Content-Type", ""), "envie application/json", 415)
             if m == "POST" and p in ("/api/login/start", "/api/login/finish"): need(not limited("lg:" + self.ip(), 30), "muitas tentativas; aguarde um minuto", 429); return (self.login_start if p.endswith("start") else self.login_finish)(c, self.js(8192))
+            if m == "POST" and p == "/api/login/email":
+                need(not limited("em:" + self.ip(), 20), "muitas tentativas; aguarde um minuto", 429)
+                if not SOC.config()["email_link"]: return self.out(200, {"modo": "senha"})
+                SOC.send_link(HMOD, c, str(self.js(4096).get("email", "")), URL, self.ip()); return self.out(200, {"modo": "link"})
+            if m == "POST" and p == "/api/login/email/finish":
+                need(not limited("lg:" + self.ip(), 30), "muitas tentativas; aguarde um minuto", 429); u, novo = SOC.finish_link(HMOD, S, c, self.js(4096).get("t", ""))
+                S.log(c, "hub_login", u, "hub", "link por e-mail"); return self.out(200, {"ok": True, "novo": novo}, headers={"Set-Cookie": self.cookie(CK_HUB, new_session(c, u), SESSION)})
             s = session(c, self); need(s, "entre para continuar", 401); user = s["user"]
             if m == "POST" and p == "/api/logout": c.execute("DELETE FROM hub_sessions WHERE sid=?", (s["sid"],)); c.commit(); return self.out(200, {"ok": True}, headers={"Set-Cookie": self.cookie(CK_HUB, "", 0)})
-            if m == "GET" and p == "/api/me": return self.out(200, me(c, user))
+            if m == "GET" and p == "/api/me": return self.out(200, me(c, user) | {"identities": [r[0] for r in c.execute("SELECT provider FROM hub_identities WHERE user=?", (user,))], "emails": [r[0] for r in c.execute("SELECT email FROM hub_emails WHERE user=?", (user,))], "auth": SOC.config()})
+            if m == "POST" and p == "/api/password":
+                b = self.js(8192); salt, v = str(b.get("salt", "")), str(b.get("v", ""))
+                need(re.fullmatch(r"[0-9a-f]{32}", salt) and re.fullmatch(r"[0-9a-f]{64,520}", v) and int(v, 16) > 1, "dados inválidos")
+                with tx(c):
+                    c.execute("UPDATE users SET salt=?, v=? WHERE name=?", (salt, v, user)); c.execute("DELETE FROM hub_sessions WHERE user=? AND sid<>?", (user, s["sid"])); c.execute("UPDATE hub_sessions SET vtag=? WHERE sid=?", (vtag(c, user), s["sid"]))
+                S.log(c, "password_set", user, "hub", "pelo painel"); return self.out(200, {"ok": True})
             if m == "GET" and p == "/api/export": return self.out(200, export(c, user), headers={"Content-Disposition": 'attachment; filename="m3d-meus-dados.json"'})
             if m == "POST" and p == "/api/orders":
                 o = new_order(c, user, self.js().get("pack")); S.log(c, "hub_order", user, "", o["order"]); return self.out(200, o)
@@ -472,21 +492,42 @@ def make_handler(S, internal):
             try: Ax = int(b["A"], 16)
             except Exception: raise Err(400, "requisição inválida")
             if S.nfails(c, "login_fail", user) >= S.cfg(c, "max_fails"): S.log(c, "lockout", user, "hub", "excesso de falhas"); raise Err(429, "conta bloqueada temporariamente")
+            if "@" in user: e_ = c.execute("SELECT user FROM hub_emails WHERE email=?", (user.lower().strip(),)).fetchone(); user = e_[0] if e_ else user
             u = c.execute("SELECT * FROM users WHERE name=?", (user,)).fetchone(); salt = bytes.fromhex(u["salt"]) if u else hmac.new(S.SECRET.encode(), user.encode(), "sha256").digest()[:16]
             srv = A.Server(user, salt, int(u["v"], 16) if u else secrets.randbelow(A.N)); sid = secrets.token_urlsafe(16)
             with LOCK:
                 for k in [k for k, x in PEND.items() if x["exp"] < time.time()]: del PEND[k]
                 need(len(PEND) < 2000, "servidor ocupado", 503); PEND[sid] = dict(srv=srv, A=Ax, user=user, known=bool(u), exp=time.time() + 30)
-            self.out(200, {"sid": sid, "salt": salt.hex(), "B": format(srv.B, "x")})
+            self.out(200, {"sid": sid, "salt": salt.hex(), "B": format(srv.B, "x"), "user": user})
         def login_finish(self, c, b):
             with LOCK: p = PEND.pop(str(b.get("sid")), None)
             need(p and p["exp"] > time.time(), "sessão expirada; tente de novo", 401)
             try: M2 = p["srv"].verify(p["A"], bytes.fromhex(b.get("M1", "")))
             except Exception: M2 = None
             if not M2 or not p["known"]: S.log(c, "login_fail", p["user"], "hub", "prova SRP inválida"); raise Err(401, "usuário ou senha incorretos")
-            raw = secrets.token_urlsafe(32); c.execute("DELETE FROM hub_sessions WHERE exp<?", (time.time(),))
-            c.execute("INSERT INTO hub_sessions VALUES(?,?,?,?)", (hashlib.sha256(raw.encode()).hexdigest(), p["user"], vtag(c, p["user"]), time.time() + SESSION)); c.commit(); S.log(c, "hub_login", p["user"], "hub", "ok")
+            raw = new_session(c, p["user"]); S.log(c, "hub_login", p["user"], "hub", "ok")
             self.out(200, {"M2": M2.hex()}, headers={"Set-Cookie": self.cookie(CK_HUB, raw, SESSION)})
+        def social(self, c, m, prov, step):
+            ck = "m3d_oa"; home = URL + "/"
+            if step == "start":
+                mode = "link" if self.q.get("mode") == "link" else "login"; s = session(c, self) if mode == "link" else None
+                if mode == "link" and not s: return self.redirect(home + "?erro=sessao_expirada")
+                if not SOC.ready(prov): return self.redirect(home + "?erro=provedor")
+                to, br = SOC.start(HMOD, c, prov, mode, s["user"] if s else "", URL)
+                return self.redirect(to, {"Set-Cookie": f"{ck}={br}; Path=/auth; HttpOnly; Max-Age=600; " + ("SameSite=None; Secure" if SECURE else "SameSite=Lax")})
+            q = dict(self.q)
+            if m == "POST": q.update({k: v[0] for k, v in parse_qs(self.raw(65536).decode("utf-8", "replace")).items()})
+            clear = f"{ck}=; Path=/auth; HttpOnly; Max-Age=0" + ("; SameSite=None; Secure" if SECURE else "")
+            try:
+                mode, owner, ident = SOC.callback(HMOD, c, prov, q, self.cookies().get(ck), URL)
+                if mode == "link":
+                    try: SOC.link(S, c, owner, ident)
+                    except SOC.S_Err: return self.redirect(home + "?erro=ja_vinculada", {"Set-Cookie": clear})
+                    return self.redirect(home + "?vinculado=" + prov, {"Set-Cookie": clear})
+                u, novo = SOC.user_for(S, c, ident)
+                if not u: return self.redirect(home + "?erro=sem_conta", {"Set-Cookie": clear})
+                S.log(c, "hub_login", u, "hub", prov); return self.redirect(home + ("?novo=1" if novo else ""), {"Set-Cookie": [clear, self.cookie(CK_HUB, new_session(c, u), SESSION)]})
+            except Err as e: return self.redirect(home + "?erro=" + quote(str(e)), {"Set-Cookie": clear})
 
         # ----- API para os apps -----
         def app_api(self, c, m, p):
@@ -628,6 +669,14 @@ def admin(h, c, m, P, t, S):
                 with tx(c):
                     c.execute("DELETE FROM hub_apps WHERE id=?", (app,)); c.execute("DELETE FROM apps WHERE id=?", (app,)); c.execute("DELETE FROM hub_allow WHERE app=?", (app,)); c.execute("DELETE FROM hub_installs WHERE app=?", (app,))
                 log("hub_app_deleted", "", app); return 200, {"ok": True}
+        if P[2] == "users" and len(P) == 5 and P[4] == "email":
+            u, e = P[3], str(b.get("email", "")).lower().strip(); need(c.execute("SELECT 1 FROM users WHERE name=?", (u,)).fetchone(), "usuário não encontrado", 404)
+            with tx(c):
+                c.execute("DELETE FROM hub_emails WHERE user=?", (u,))
+                if e:
+                    need(SOC.EMAIL_RE.match(e), "e-mail inválido"); o = c.execute("SELECT user FROM hub_emails WHERE email=?", (e,)).fetchone(); need(not o, f"e-mail já usado por {o[0] if o else ''}", 409)
+                    c.execute("INSERT INTO hub_emails VALUES(?,?)", (e, u))
+            log("hub_email", u, e or "removido"); return 200, {"ok": True}
         if P[2] == "packs" and len(P) == 3:
             i, nm = str(b.get("id", "")), str(b.get("name", ""))[:40]; need(PK.ID_RE.match(i) and nm, "id e nome são obrigatórios"); need(is_int(b.get("credits"), 1, 10**7) and is_int(b.get("cents"), 1, 10**8), "créditos e preço devem ser positivos")
             c.execute("INSERT INTO hub_packs VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,credits=excluded.credits,cents=excluded.cents,active=excluded.active", (i, nm, b["credits"], b["cents"], int(b.get("active", True) is True))); c.commit(); log("hub_pack", "", f"{i} {b['credits']} TM3D"); return 200, {"ok": True}
@@ -666,8 +715,11 @@ def admin_view(c):
     ws = {r["user"]: r for r in c.execute("SELECT * FROM hub_wallets")}
     return {"config": {"url": URL, "apps_domain": "*." + APPS_DOMAIN, "tls": SECURE, "pay": PAY["nome"] + (" (modo de teste)" if PROVIDER == "stripe" and "_test_" in STRIPE[:9] else ""), "pay_online": bool(PROVIDER)}, "apps": apps, "packs": [dict(r) for r in c.execute("SELECT * FROM hub_packs ORDER BY cents")],
             "orders": [dict(r) for r in c.execute("SELECT id,user,pack,credits,cents,status,created,via FROM hub_orders ORDER BY status='pendente' DESC, created DESC LIMIT 100")],
+            "emails": {r[1]: r[0] for r in c.execute("SELECT email, user FROM hub_emails")}, "identities": {u: [r[0] for r in c.execute("SELECT provider FROM hub_identities WHERE user=?", (u,))] for (u,) in c.execute("SELECT DISTINCT user FROM hub_identities").fetchall()}, "signup": SOC.OPEN,
             "wallets": [{"user": u[0], "balance": balance(c, ws[u[0]]["acct"]) if u[0] in ws else 0, "frozen": bool(u[0] in ws and ws[u[0]]["frozen"])} for u in c.execute("SELECT name FROM users ORDER BY name").fetchall()],
             "totals": {"emitidos": -balance(c, "sys:emissao"), "ajustes": -balance(c, "sys:ajuste"), "em_carteiras": sum(balance(c, w["acct"]) for w in ws.values()), "consumidos": c.execute("SELECT COALESCE(SUM(balance),0) FROM hub_accounts WHERE acct LIKE 'app:%'").fetchone()[0]}}
+
+HMOD = sys.modules[__name__]
 
 # ---------- início ----------
 def start(S):

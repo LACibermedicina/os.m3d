@@ -113,4 +113,4 @@ Use `"status":"refunded"` para estorno. Avisos repetidos não creditam de novo. 
 
 ## Testar
 
-`python3 testes/test_hub.py` sobe um servidor temporário e faz 74 verificações de compra, cobrança, isolamento e auditoria.
+`python3 testes/test_hub.py` sobe um servidor temporário e faz 74 verificações de compra, cobrança, isolamento e auditoria. `testes/test_login_social.py` cobre a entrada com Google, Microsoft, Apple e e-mail.
